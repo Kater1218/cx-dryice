@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>航膳冰塊 / 乾冰計算器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 隱藏數字輸入框預設上下箭頭，方便手機觸控 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    /* 全螢幕斜向 Kater 浮水印（不阻擋任何點擊事件） */
+    .watermark-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background-repeat: repeat;
+      background-size: 220px 220px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Ctext x='50%25' y='50%25' fill='%230f172a' fill-opacity='0.055' font-family='Inter, sans-serif' font-weight='900' font-size='28' text-anchor='middle' dominant-baseline='middle' transform='rotate(-30 110 110)'%3EKater%3C/text%3E%3C/svg%3E");
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-14 relative">
+
+  <!-- 全螢幕 Kater 浮水印 -->
+  <div class="watermark-overlay" aria-hidden="true"></div>
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-sky-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-2.5">
+        <span class="text-2xl" role="img" aria-label="ice">🧊</span>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">航膳冰塊 / 乾冰計算器</h1>
+          <p class="text-[11px] text-sky-200 font-medium">查表與冰淇淋乾冰自動加總</p>
+        </div>
+      </div>
+      <button id="toggleChartBtn" type="button" onclick="toggleReferenceChart()"
+        class="bg-sky-700 hover:bg-sky-600 active:bg-sky-950 text-xs font-bold px-3 py-2 rounded-xl border border-sky-500/40 transition flex items-center gap-1.5 shadow-sm shrink-0">
+        <span>📋 基準參考表</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4 relative z-10">
+
+    <!-- 可展開/收合的基準參考表（管理員完全可編輯） -->
+    <section id="referenceChart" class="hidden bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden transition-all">
+      <div class="bg-slate-800 text-white px-4 py-3 flex justify-between items-center gap-2">
+        <span class="text-xs font-extrabold tracking-wider">📌 基準參考表（管理員設定）</span>
+        <div class="flex items-center gap-2">
+          <button id="adminUnlockBtn" type="button" onclick="openPinModal()"
+            class="bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 text-xs font-extrabold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shadow-xs">
+            <span>🔒 管理員編輯</span>
+          </button>
+          <button type="button" onclick="toggleReferenceChart()" class="text-slate-300 hover:text-white text-base font-bold px-1.5">✕</button>
+        </div>
+      </div>
+
+      <!-- 管理員解鎖後的控制列 -->
+      <div id="adminToolbar" class="hidden bg-amber-50 border-b border-amber-200 p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-amber-900 flex items-center gap-1">
+            <span>🔓 管理員自主編輯模式</span>
+          </span>
+          <button type="button" onclick="lockAdminMode()"
+            class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-2.5 py-1 rounded-lg">
+            🔒 鎖定離開
+          </button>
+        </div>
+        <p class="text-[11px] text-amber-800 leading-relaxed">
+          您現在可以直接修改下方<strong>航線名稱、是否計算冰淇淋、各機型啟用狀態、W/D 重量</strong>以及<strong>冰淇淋計算規則</strong>。
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+          <button type="button" onclick="saveAdminEdits()"
+            class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-extrabold py-2 px-2.5 rounded-xl shadow-xs">
+            💾 儲存設定(本機)
+          </button>
+          <button type="button" onclick="exportFullHtmlCode()"
+            class="bg-sky-700 hover:bg-sky-600 active:bg-sky-800 text-white text-xs font-extrabold py-2 px-2.5 rounded-xl shadow-xs">
+            📤 匯出完整程式碼
+          </button>
+          <button type="button" onclick="openResetConfirmModal()"
+            class="col-span-2 sm:col-span-1 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold py-2 px-2.5 rounded-xl">
+            ↺ 恢復出廠預設
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. 航線與機型對照表 -->
+      <div class="p-3 overflow-x-auto">
+        <table class="w-full text-center text-xs border-collapse min-w-[440px]">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-300">
+              <th class="p-2 text-left border-r border-slate-200 w-32">班號 / 航線</th>
+              <th class="p-2 border-r border-slate-200">321</th>
+              <th class="p-2 border-r border-slate-200">333P/Q</th>
+              <th class="p-2 border-r border-slate-200">333</th>
+              <th class="p-2 border-r border-slate-200">333C</th>
+              <th class="p-2">777</th>
+            </tr>
+          </thead>
+          <tbody id="refTableBody" class="divide-y divide-slate-200 font-medium">
+            <!-- 由 JS 動態渲染唯讀或編輯表單 -->
+          </tbody>
+        </table>
+
+        <!-- 2. Ice Cream 乾冰規則參數表（管理員同樣可完全修改） -->
+        <div class="mt-3 pt-3 border-t border-slate-200" id="iceCreamRulesContainer">
+          <!-- 由 JS 動態渲染唯讀或編輯表單 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 1：選擇航班 / 航線 -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+          <span class="bg-sky-800 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">1</span>
+          選擇航班 / 航線
+        </h2>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5" id="route-group">
+        <!-- 由 JS 根據設定檔動態產生按鈕 -->
+      </div>
+    </section>
+
+    <!-- 步驟 2：選擇機型 -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+          <span class="bg-sky-800 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">2</span>
+          選擇機型
+        </h2>
+        <span id="acHint" class="text-xs text-amber-600 font-semibold hidden">部分機型已停用</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5" id="aircraft-group">
+        <button type="button" data-ac="321"
+          class="ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-white text-slate-700 border-slate-200">
+          321
+        </button>
+        <button type="button" data-ac="333PQ"
+          class="ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-white text-slate-700 border-slate-200">
+          333P / Q
+        </button>
+        <button type="button" data-ac="333"
+          class="ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-white text-slate-700 border-slate-200">
+          333
+        </button>
+        <button type="button" data-ac="333C"
+          class="ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-white text-slate-700 border-slate-200">
+          333C
+        </button>
+        <button type="button" data-ac="777"
+          class="ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-sky-800 text-white border-sky-800 shadow-sm col-span-2">
+          777
+        </button>
+      </div>
+    </section>
+
+    <!-- 純查表提示（當所選航線未啟用 Ice Cream 時顯示） -->
+    <section id="lookupOnlyNotice" class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+      <span class="text-xl mt-0.5">ℹ️</span>
+      <div>
+        <h3 class="text-sm font-extrabold text-sky-900">此航線僅需直接查表（無冰淇淋計算）</h3>
+        <p class="text-xs text-sky-700 mt-1 leading-relaxed">
+          目前選擇的航線未啟用 Ice Cream 乾冰加計，下方已直接顯示該機型的標準冰塊與保底乾冰重量。
+        </p>
+      </div>
+    </section>
+
+    <!-- 步驟 3：條件式 Ice Cream 乘客數輸入（僅啟用冰淇淋計算的航線顯示） -->
+    <section id="iceCreamSection" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+          <span class="bg-sky-800 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">3</span>
+          Ice Cream 乘客數
+        </h2>
+        <span class="text-xs text-slate-400 font-medium">無則留空或填 0</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <!-- 去程 BC -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 focus-within:border-sky-600 focus-within:bg-sky-50/40 transition">
+          <label for="outBC" class="block text-xs font-extrabold text-slate-700 mb-0.5">去程 BC</label>
+          <span id="hintOutBC" class="block text-[11px] text-slate-500 mb-2">≤10位1袋 / &gt;10位2袋 (×1.5kg)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustVal('outBC', -1)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-lg">−</button>
+            <input type="number" id="outBC" inputmode="numeric" pattern="[0-9]*" placeholder="0" min="0"
+              class="w-full h-10 bg-white border border-slate-300 rounded-lg text-center text-lg font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+            <button type="button" onclick="adjustVal('outBC', 1)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-lg">+</button>
+          </div>
+        </div>
+
+        <!-- 回程 BC -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 focus-within:border-sky-600 focus-within:bg-sky-50/40 transition">
+          <label for="inBC" class="block text-xs font-extrabold text-slate-700 mb-0.5">回程 BC</label>
+          <span id="hintInBC" class="block text-[11px] text-slate-500 mb-2">≤10位1袋 / &gt;10位2袋 (×3kg)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustVal('inBC', -1)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-lg">−</button>
+            <input type="number" id="inBC" inputmode="numeric" pattern="[0-9]*" placeholder="0" min="0"
+              class="w-full h-10 bg-white border border-slate-300 rounded-lg text-center text-lg font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+            <button type="button" onclick="adjustVal('inBC', 1)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-lg">+</button>
+          </div>
+        </div>
+
+        <!-- 去程 EY -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 focus-within:border-sky-600 focus-within:bg-sky-50/40 transition">
+          <label for="outEY" class="block text-xs font-extrabold text-slate-700 mb-0.5">去程 EY</label>
+          <span id="hintOutEY" class="block text-[11px] text-slate-500 mb-2">48人/袋 無條件進位 (×2kg)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustVal('outEY', -10)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-xs">-10</button>
+            <input type="number" id="outEY" inputmode="numeric" pattern="[0-9]*" placeholder="0" min="0"
+              class="w-full h-10 bg-white border border-slate-300 rounded-lg text-center text-lg font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+            <button type="button" onclick="adjustVal('outEY', 10)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-xs">+10</button>
+          </div>
+        </div>
+
+        <!-- 回程 EY -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 focus-within:border-sky-600 focus-within:bg-sky-50/40 transition">
+          <label for="inEY" class="block text-xs font-extrabold text-slate-700 mb-0.5">回程 EY</label>
+          <span id="hintInEY" class="block text-[11px] text-slate-500 mb-2">36人/袋 無條件進位 (×3kg)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustVal('inEY', -10)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-xs">-10</button>
+            <input type="number" id="inEY" inputmode="numeric" pattern="[0-9]*" placeholder="0" min="0"
+              class="w-full h-10 bg-white border border-slate-300 rounded-lg text-center text-lg font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+            <button type="button" onclick="adjustVal('inEY', 10)" class="w-9 h-10 rounded-lg bg-white border border-slate-300 font-bold text-slate-600 active:bg-slate-200 text-xs">+10</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 4：即時計算結果卡片 -->
+    <section class="bg-gradient-to-br from-sky-900 to-sky-800 rounded-2xl p-4 shadow-lg text-white">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold tracking-wider text-sky-200" id="selectionSummary">目前選擇：403~565 ｜ 機型 777</span>
+      </div>
+
+      <!-- 主重量顯示 -->
+      <div class="grid grid-cols-2 gap-3 mb-3.5">
+        <div class="bg-white rounded-xl p-3.5 text-center shadow-inner">
+          <div class="text-xs font-bold text-slate-500 mb-1">冰塊總重 (W)</div>
+          <div class="text-3xl font-black text-sky-700 tracking-tight">
+            <span id="totalW">25</span><span class="text-sm font-bold text-slate-500 ml-1">kg</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl p-3.5 text-center shadow-inner">
+          <div class="text-xs font-bold text-slate-500 mb-1">乾冰總重 (D)</div>
+          <div class="text-3xl font-black text-rose-600 tracking-tight">
+            <span id="totalD">3</span><span class="text-sm font-bold text-slate-500 ml-1">kg</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 明細算式拆解 -->
+      <div class="bg-sky-950/60 border border-sky-700/60 rounded-xl p-3.5 text-xs text-sky-100 space-y-1.5" id="detailText">
+        <!-- 由 JS 動態產生 -->
+      </div>
+
+      <!-- 底部功能按鈕 -->
+      <div class="grid grid-cols-2 gap-2.5 mt-3.5">
+        <button id="clearBtn" type="button" onclick="resetInputs()"
+          class="hidden py-3 px-3 rounded-xl bg-sky-700/80 hover:bg-sky-700 active:bg-sky-950 text-white font-bold text-sm border border-sky-600/50 transition flex items-center justify-center gap-1.5">
+          <span>🔄 清除人數</span>
+        </button>
+        <button id="copyBtn" type="button" onclick="copySummary()"
+          class="col-span-2 py-3 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-extrabold text-sm shadow transition flex items-center justify-center gap-1.5">
+          <span>📋 一鍵複製結果</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 管理員密碼驗證彈窗（密碼：0209） -->
+  <div id="pinModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200">
+      <div class="text-center mb-4">
+        <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-2">🔐</div>
+        <h3 class="text-base font-extrabold text-slate-800">管理員身份驗證</h3>
+        <p class="text-xs text-slate-500 mt-1">請輸入 4 位數管理員密碼以修改基準表</p>
+      </div>
+      <input type="password" id="pinInput" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="••••"
+        class="w-full py-3 px-4 text-center text-2xl tracking-[0.5em] font-black border-2 border-slate-300 rounded-xl focus:outline-none focus:border-sky-600 mb-2" />
+      <p id="pinError" class="hidden text-xs text-rose-600 font-bold text-center mb-3">❌ 密碼錯誤，請重新輸入</p>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button type="button" onclick="closePinModal()"
+          class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+          取消
+        </button>
+        <button type="button" onclick="verifyPin()"
+          class="py-2.5 rounded-xl bg-sky-800 hover:bg-sky-700 text-white font-extrabold text-sm">
+          確認解鎖
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 恢復出廠預設值確認彈窗（取代 confirm()） -->
+  <div id="resetConfirmModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200">
+      <div class="text-center mb-4">
+        <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-2">⚠️</div>
+        <h3 class="text-base font-extrabold text-slate-800">恢復出廠預設值？</h3>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">這將會把所有航線名稱、機型 W/D 重量與冰淇淋參數還原為初始預設設定。</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button type="button" onclick="closeResetConfirmModal()"
+          class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+          取消
+        </button>
+        <button type="button" onclick="confirmResetToDefault()"
+          class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm">
+          確認還原
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 匯出更新後 HTML 程式碼彈窗（方便貼上 GitHub 同步給所有同事） -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">📤 已匯出最新設定程式碼</h3>
+        <button type="button" onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        下方程式碼已將您剛才修改的基準表寫入預設值中。請點擊<strong>「一鍵複製完整程式碼」</strong>，前往 GitHub 編輯您的 <code class="bg-slate-100 px-1 rounded font-bold">index.html</code> 並覆蓋存檔，全體同事重新整理網頁就會同步更新！
+      </p>
+      <textarea id="exportedCodeArea" readonly rows="6"
+        class="w-full p-2.5 text-[11px] font-mono bg-slate-900 text-emerald-300 rounded-xl border border-slate-700 focus:outline-none"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="closeExportModal()"
+          class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+          關閉
+        </button>
+        <button type="button" onclick="copyExportedHtml()"
+          class="py-2.5 rounded-xl bg-sky-800 hover:bg-sky-700 text-white font-extrabold text-sm">
+          📋 一鍵複製完整程式碼
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部浮動提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap">
+    已複製計算結果！
+  </div>
+
+  <script>
+    const ADMIN_PIN = "0209";
+    const STORAGE_KEY = "kater_flight_ice_full_config_v2";
+    const AC_KEYS = ["321", "333PQ", "333", "333C", "777"];
+    const ROUTE_KEYS = ["R1", "R2", "R3", "R4"];
+
+    // 出廠預設完整設定檔（包含航線名稱、是否啟用冰淇淋、各機型啟用/W/D、以及冰淇淋參數）
+    const DEFAULT_CONFIG = {
+      routes: {
+        R1: {
+          name: "403 / 407 / 454 / 463 / 465 / 531 / 565",
+          hasIceCream: false,
+          aircraft: {
+            "321":   { enabled: true,  w: 10, d: 3 },
+            "333PQ": { enabled: true,  w: 15, d: 3 },
+            "333":   { enabled: true,  w: 15, d: 3 },
+            "333C":  { enabled: true,  w: 25, d: 3 },
+            "777":   { enabled: true,  w: 25, d: 3 }
+          }
+        },
+        R2: {
+          name: "HKG-TPE",
+          hasIceCream: false,
+          aircraft: {
+            "321":   { enabled: true,  w: 10, d: 0 },
+            "333PQ": { enabled: true,  w: 15, d: 0 },
+            "333":   { enabled: true,  w: 15, d: 0 },
+            "333C":  { enabled: true,  w: 25, d: 0 },
+            "777":   { enabled: true,  w: 25, d: 0 }
+          }
+        },
+        R3: {
+          name: "CX530 / 564",
+          hasIceCream: true,
+          aircraft: {
+            "321":   { enabled: false, w: 0,  d: 0 },
+            "333PQ": { enabled: true,  w: 40, d: 6 },
+            "333":   { enabled: true,  w: 35, d: 6 },
+            "333C":  { enabled: true,  w: 45, d: 6 },
+            "777":   { enabled: true,  w: 45, d: 6 }
+          }
+        },
+        R4: {
+          name: "CX450",
+          hasIceCream: true,
+          aircraft: {
+            "321":   { enabled: false, w: 0,  d: 0 },
+            "333PQ": { enabled: true,  w: 40, d: 9 },
+            "333":   { enabled: true,  w: 35, d: 9 },
+            "333C":  { enabled: true,  w: 45, d: 9 },
+            "777":   { enabled: true,  w: 45, d: 9 }
+          }
+        }
+      },
+      iceCreamRules: {
+        outBCThreshold: 10,
+        outBCWeightPerBag: 1.5,
+        inBCThreshold: 10,
+        inBCWeightPerBag: 3,
+        outEYPaxPerBag: 48,
+        outEYWeightPerBag: 2,
+        inEYPaxPerBag: 36,
+        inEYWeightPerBag: 3
+      }
+    };
+
+    const AC_LABELS = {
+      "321": "321",
+      "333PQ": "333P/Q",
+      "333": "333",
+      "333C": "333C",
+      "777": "777"
+    };
+
+    let appConfig = loadConfig();
+    let currentRoute = "R1";
+    let currentAc = "777";
+    let isAdminUnlocked = false;
+    let latestPlainTextSummary = "";
+
+    const inputIds = ["outBC", "inBC", "outEY", "inEY"];
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.routes && parsed.iceCreamRules) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("無法讀取本機儲存設定:", e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    }
+
+    // 渲染步驟 1 的航線選擇按鈕
+    function renderRouteButtons() {
+      const container = document.getElementById("route-group");
+      container.innerHTML = ROUTE_KEYS.map(rKey => {
+        const routeObj = appConfig.routes[rKey];
+        const isActive = currentRoute === rKey;
+        const activeClass = isActive
+          ? "bg-sky-800 text-white border-sky-800 shadow-sm"
+          : "bg-white text-slate-700 border-slate-200 hover:border-sky-400";
+        const badgeHtml = routeObj.hasIceCream
+          ? `<span class="inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded ${isActive ? 'bg-sky-700 text-amber-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">🍦 含冰淇淋計算</span>`
+          : "";
+        return `
+          <button type="button" data-route="${rKey}" onclick="selectRoute('${rKey}')"
+            class="route-btn p-3 rounded-xl border-2 text-center font-bold text-sm transition-all duration-150 leading-snug flex flex-col items-center justify-center ${activeClass}">
+            <span>${escapeHtml(routeObj.name)}</span>
+            ${badgeHtml}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectRoute(rKey) {
+      currentRoute = rKey;
+      renderRouteButtons();
+      updateAircraftAvailability();
+      updateIceCreamVisibility();
+      calculate();
+    }
+
+    // 綁定機型點擊
+    document.querySelectorAll(".ac-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        currentAc = btn.dataset.ac;
+        updateAircraftStyles();
+        calculate();
+      });
+    });
+
+    // 綁定數字輸入即時計算
+    inputIds.forEach(id => {
+      document.getElementById(id).addEventListener("input", calculate);
+    });
+
+    // 密碼輸入框支援 Enter 鍵確認
+    document.getElementById("pinInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") verifyPin();
+    });
+
+    function updateAircraftStyles() {
+      document.querySelectorAll(".ac-btn").forEach(btn => {
+        const ac = btn.dataset.ac;
+        const isColSpan2 = ac === "777" ? " col-span-2" : "";
+        if (btn.disabled) {
+          btn.className = "ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through" + isColSpan2;
+        } else if (ac === currentAc) {
+          btn.className = "ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-sky-800 text-white border-sky-800 shadow-sm" + isColSpan2;
+        } else {
+          btn.className = "ac-btn py-3 px-2 rounded-xl border-2 text-center font-extrabold text-sm transition-all duration-150 bg-white text-slate-700 border-slate-200 hover:border-sky-400" + isColSpan2;
+        }
+      });
+    }
+
+    function updateAircraftAvailability() {
+      const acMap = appConfig.routes[currentRoute].aircraft;
+      let hasDisabled = false;
+
+      document.querySelectorAll(".ac-btn").forEach(btn => {
+        const ac = btn.dataset.ac;
+        const isEnabled = acMap[ac] && acMap[ac].enabled;
+        btn.disabled = !isEnabled;
+        if (!isEnabled) hasDisabled = true;
+      });
+
+      const hintEl = document.getElementById("acHint");
+      if (hasDisabled) {
+        hintEl.classList.remove("hidden");
+      } else {
+        hintEl.classList.add("hidden");
+      }
+
+      // 若目前選中的機型被停用，自動切換到第一個可用機型
+      if (!acMap[currentAc] || !acMap[currentAc].enabled) {
+        const firstAvailable = AC_KEYS.find(k => acMap[k] && acMap[k].enabled);
+        if (firstAvailable) {
+          currentAc = firstAvailable;
+        }
+      }
+      updateAircraftStyles();
+    }
+
+    // 根據當前航線是否啟用冰淇淋計算，切換顯示區塊與輸入提示文字
+    function updateIceCreamVisibility() {
+      const hasIceCream = appConfig.routes[currentRoute].hasIceCream;
+      const iceCreamSec = document.getElementById("iceCreamSection");
+      const noticeSec = document.getElementById("lookupOnlyNotice");
+      const clearBtn = document.getElementById("clearBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const rules = appConfig.iceCreamRules;
+
+      // 同步更新輸入框下方的規則提示文字
+      document.getElementById("hintOutBC").textContent =
+        `≤${rules.outBCThreshold}位1袋 / >${rules.outBCThreshold}位2袋 (×${rules.outBCWeightPerBag}kg)`;
+      document.getElementById("hintInBC").textContent =
+        `≤${rules.inBCThreshold}位1袋 / >${rules.inBCThreshold}位2袋 (×${rules.inBCWeightPerBag}kg)`;
+      document.getElementById("hintOutEY").textContent =
+        `${rules.outEYPaxPerBag}人/袋 無條件進位 (×${rules.outEYWeightPerBag}kg)`;
+      document.getElementById("hintInEY").textContent =
+        `${rules.inEYPaxPerBag}人/袋 無條件進位 (×${rules.inEYWeightPerBag}kg)`;
+
+      if (hasIceCream) {
+        iceCreamSec.classList.remove("hidden");
+        noticeSec.classList.add("hidden");
+        clearBtn.classList.remove("hidden");
+        copyBtn.classList.remove("col-span-2");
+        copyBtn.innerHTML = "<span>📋 一鍵複製結果</span>";
+      } else {
+        iceCreamSec.classList.add("hidden");
+        noticeSec.classList.remove("hidden");
+        clearBtn.classList.add("hidden");
+        copyBtn.classList.add("col-span-2");
+        copyBtn.innerHTML = "<span>📋 一鍵複製結果</span>";
+      }
+    }
+
+    function adjustVal(id, delta) {
+      const el = document.getElementById(id);
+      const current = parseInt(el.value, 10) || 0;
+      const next = Math.max(0, current + delta);
+      el.value = next === 0 ? "" : next;
+      calculate();
+    }
+
+    function calculate() {
+      const routeObj = appConfig.routes[currentRoute];
+      const cell = routeObj.aircraft[currentAc];
+      if (!cell || !cell.enabled) {
+        document.getElementById("totalW").textContent = "-";
+        document.getElementById("totalD").textContent = "-";
+        return;
+      }
+
+      const baseW = Number(cell.w) || 0;
+      const baseD = Number(cell.d) || 0;
+      const hasIceCream = routeObj.hasIceCream;
+
+      document.getElementById("selectionSummary").textContent =
+        `目前選擇：${routeObj.name} ｜ 機型 ${AC_LABELS[currentAc]}`;
+
+      if (!hasIceCream) {
+        // 純查表模式
+        document.getElementById("totalW").textContent = baseW;
+        document.getElementById("totalD").textContent = baseD;
+
+        document.getElementById("detailText").innerHTML = `
+          <div class="font-bold text-sky-300 mb-1 flex items-center justify-between">
+            <span>📌 基準查表結果</span>
+            <span>無冰淇淋計算</span>
+          </div>
+          <div class="flex justify-between">
+            <span>• 冰塊標準配額 (W)：</span>
+            <span class="font-bold text-white">${baseW} kg</span>
+          </div>
+          <div class="flex justify-between">
+            <span>• 乾冰標準配額 (D)：</span>
+            <span class="font-bold text-white">${baseD} kg</span>
+          </div>
+        `;
+
+        latestPlainTextSummary = [
+          `【航膳冰塊 / 乾冰查詢】`,
+          `航班：${routeObj.name} ｜ 機型：${AC_LABELS[currentAc]}`,
+          `🧊 冰塊 (W)：${baseW} kg`,
+          `❄️ 乾冰 (D)：${baseD} kg`
+        ].join("\n");
+        return;
+      }
+
+      // 冰淇淋乾冰計算模式
+      const rules = appConfig.iceCreamRules;
+      const outBC = Math.max(0, parseInt(document.getElementById("outBC").value, 10) || 0);
+      const inBC  = Math.max(0, parseInt(document.getElementById("inBC").value, 10) || 0);
+      const outEY = Math.max(0, parseInt(document.getElementById("outEY").value, 10) || 0);
+      const inEY  = Math.max(0, parseInt(document.getElementById("inEY").value, 10) || 0);
+
+      const outBCBags = outBC === 0 ? 0 : (outBC <= rules.outBCThreshold ? 1 : 2);
+      const inBCBags  = inBC === 0  ? 0 : (inBC <= rules.inBCThreshold  ? 1 : 2);
+
+      const outDiv = Math.max(1, Number(rules.outEYPaxPerBag) || 48);
+      const inDiv  = Math.max(1, Number(rules.inEYPaxPerBag) || 36);
+      const outEYBags = outEY === 0 ? 0 : Math.ceil(outEY / outDiv);
+      const inEYBags  = inEY === 0  ? 0 : Math.ceil(inEY / inDiv);
+
+      const dOutBC = roundClean(outBCBags * rules.outBCWeightPerBag);
+      const dInBC  = roundClean(inBCBags * rules.inBCWeightPerBag);
+      const dOutEY = roundClean(outEYBags * rules.outEYWeightPerBag);
+      const dInEY  = roundClean(inEYBags * rules.inEYWeightPerBag);
+
+      const totalD = roundClean(baseD + dOutBC + dInBC + dOutEY + dInEY);
+
+      document.getElementById("totalW").textContent = baseW;
+      document.getElementById("totalD").textContent = totalD;
+
+      document.getElementById("detailText").innerHTML = `
+        <div class="font-bold text-sky-300 mb-1 flex items-center justify-between">
+          <span>🧮 乾冰明細算式</span>
+          <span>冰塊查表：${baseW} kg</span>
+        </div>
+        <div class="flex justify-between">
+          <span>• 航班保底乾冰：</span>
+          <span class="font-bold text-white">${baseD} kg</span>
+        </div>
+        <div class="flex justify-between">
+          <span>• 去程 BC (${outBC}位 → ${outBCBags}袋 × ${rules.outBCWeightPerBag})：</span>
+          <span class="font-bold text-white">${dOutBC} kg</span>
+        </div>
+        <div class="flex justify-between">
+          <span>• 回程 BC (${inBC}位 → ${inBCBags}袋 × ${rules.inBCWeightPerBag})：</span>
+          <span class="font-bold text-white">${dInBC} kg</span>
+        </div>
+        <div class="flex justify-between">
+          <span>• 去程 EY (${outEY}位 → ${outEYBags}袋 × ${rules.outEYWeightPerBag})：</span>
+          <span class="font-bold text-white">${dOutEY} kg</span>
+        </div>
+        <div class="flex justify-between">
+          <span>• 回程 EY (${inEY}位 → ${inEYBags}袋 × ${rules.inEYWeightPerBag})：</span>
+          <span class="font-bold text-white">${dInEY} kg</span>
+        </div>
+        <div class="border-t border-sky-700/80 pt-1.5 mt-1.5 flex justify-between text-amber-300 font-extrabold text-xs">
+          <span>加總算式：</span>
+          <span>${baseD} + ${dOutBC} + ${dInBC} + ${dOutEY} + ${dInEY} = ${totalD} kg</span>
+        </div>
+      `;
+
+      latestPlainTextSummary = [
+        `【航膳冰塊 / 乾冰計算】`,
+        `航班：${routeObj.name} ｜ 機型：${AC_LABELS[currentAc]}`,
+        `🧊 冰塊 (W)：${baseW} kg`,
+        `❄️ 乾冰 (D)：${totalD} kg`,
+        `--- 乾冰明細 ---`,
+        `保底：${baseD} kg`,
+        `去程BC (${outBC}位/${outBCBags}袋)：${dOutBC} kg`,
+        `回程BC (${inBC}位/${inBCBags}袋)：${dInBC} kg`,
+        `去程EY (${outEY}位/${outEYBags}袋)：${dOutEY} kg`,
+        `回程EY (${inEY}位/${inEYBags}袋)：${dInEY} kg`
+      ].join("\n");
+    }
+
+    function roundClean(num) {
+      return Math.round(num * 100) / 100;
+    }
+
+    function resetInputs() {
+      inputIds.forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      calculate();
+      showToast("已清除乘客數！");
+    }
+
+    function toggleReferenceChart() {
+      const chart = document.getElementById("referenceChart");
+      const isHidden = chart.classList.contains("hidden");
+      if (isHidden) {
+        renderReferenceTable();
+        chart.classList.remove("hidden");
+      } else {
+        chart.classList.add("hidden");
+      }
+    }
+
+    // 渲染基準參考表（唯讀模式 vs 管理員完全自主編輯模式）
+    function renderReferenceTable() {
+      const tbody = document.getElementById("refTableBody");
+      const rulesContainer = document.getElementById("iceCreamRulesContainer");
+      const rules = appConfig.iceCreamRules;
+
+      tbody.innerHTML = ROUTE_KEYS.map(rKey => {
+        const routeObj = appConfig.routes[rKey];
+        const cellsHtml = AC_KEYS.map((ac, idx) => {
+          const cell = routeObj.aircraft[ac];
+          const borderClass = idx < AC_KEYS.length - 1 ? "border-r border-slate-200" : "";
+
+          if (!isAdminUnlocked) {
+            if (!cell || !cell.enabled) {
+              return `<td class="p-2 ${borderClass} text-slate-300 bg-slate-50 font-extrabold">✕</td>`;
+            }
+            const dColor = cell.d === 0 ? "text-slate-400" : "text-rose-600 font-bold";
+            return `
+              <td class="p-2 ${borderClass}">
+                <span class="text-sky-700 font-bold">${cell.w}W</span><br>
+                <span class="${dColor}">${cell.d}D</span>
+              </td>
+            `;
+          } else {
+            // 管理員編輯模式：可切換「適用 / 停用(X)」並修改 W 與 D
+            const enabled = cell && cell.enabled;
+            return `
+              <td class="p-1.5 ${borderClass} ${enabled ? 'bg-amber-50/40' : 'bg-slate-100'} align-top">
+                <label class="inline-flex items-center gap-1 text-[10px] font-bold cursor-pointer mb-1 ${enabled ? 'text-emerald-700' : 'text-slate-400'}">
+                  <input type="checkbox" data-edit-enabled="${rKey}:${ac}" ${enabled ? "checked" : ""}
+                    onchange="toggleCellEditState('${rKey}', '${ac}', this.checked)"
+                    class="rounded accent-emerald-600" />
+                  <span>${enabled ? "適用" : "停用(X)"}</span>
+                </label>
+                <div id="cellInputs_${rKey}_${ac}" class="${enabled ? '' : 'opacity-35 pointer-events-none'} flex flex-col gap-1 items-center">
+                  <div class="flex items-center gap-0.5">
+                    <input type="number" step="0.5" min="0" data-edit-w="${rKey}:${ac}" value="${cell ? cell.w : 0}"
+                      class="w-11 px-1 py-0.5 text-center text-xs font-bold text-sky-800 border border-sky-300 rounded bg-white" />
+                    <span class="text-[10px] text-sky-700 font-bold">W</span>
+                  </div>
+                  <div class="flex items-center gap-0.5">
+                    <input type="number" step="0.5" min="0" data-edit-d="${rKey}:${ac}" value="${cell ? cell.d : 0}"
+                      class="w-11 px-1 py-0.5 text-center text-xs font-bold text-rose-700 border border-rose-300 rounded bg-white" />
+                    <span class="text-[10px] text-rose-600 font-bold">D</span>
+                  </div>
+                </div>
+              </td>
+            `;
+          }
+        }).join("");
+
+        if (!isAdminUnlocked) {
+          return `
+            <tr>
+              <td class="p-2 text-left font-bold text-slate-700 border-r border-slate-200 bg-slate-50">
+                <div>${escapeHtml(routeObj.name)}</div>
+                ${routeObj.hasIceCream ? '<span class="inline-block mt-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">🍦 含冰淇淋計算</span>' : ''}
+              </td>
+              ${cellsHtml}
+            </tr>
+          `;
+        } else {
+          return `
+            <tr>
+              <td class="p-2 text-left font-bold text-slate-700 border-r border-slate-200 bg-amber-50/60 align-top">
+                <label class="block text-[10px] text-slate-500 mb-0.5">航線名稱</label>
+                <input type="text" data-edit-rname="${rKey}" value="${escapeHtml(routeObj.name)}"
+                  class="w-full px-1.5 py-1 text-xs font-bold text-slate-900 border border-amber-300 rounded bg-white mb-1.5" />
+                <label class="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-900 cursor-pointer">
+                  <input type="checkbox" data-edit-rice="${rKey}" ${routeObj.hasIceCream ? "checked" : ""}
+                    class="rounded accent-amber-600" />
+                  <span>🍦 啟用冰淇淋計算</span>
+                </label>
+              </td>
+              ${cellsHtml}
+            </tr>
+          `;
+        }
+      }).join("");
+
+      // 渲染 Ice Cream 規則區塊（唯讀 vs 管理員可編輯參數）
+      if (!isAdminUnlocked) {
+        rulesContainer.innerHTML = `
+          <div class="text-[11px] text-slate-600 space-y-1">
+            <div class="font-extrabold text-slate-800">🍦 Ice Cream 乾冰規則參數：</div>
+            <div>• <strong>去程 BC</strong>：≤ ${rules.outBCThreshold} 位 = 1 袋，&gt; ${rules.outBCThreshold} 位 = 2 袋（每袋 <span class="font-bold text-rose-600">${rules.outBCWeightPerBag} kg</span>）</div>
+            <div>• <strong>回程 BC</strong>：≤ ${rules.inBCThreshold} 位 = 1 袋，&gt; ${rules.inBCThreshold} 位 = 2 袋（每袋 <span class="font-bold text-rose-600">${rules.inBCWeightPerBag} kg</span>）</div>
+            <div>• <strong>去程 EY</strong>：每 ${rules.outEYPaxPerBag} 位 1 袋，尾數進位 1 袋（每袋 <span class="font-bold text-rose-600">${rules.outEYWeightPerBag} kg</span>）</div>
+            <div>• <strong>回程 EY</strong>：每 ${rules.inEYPaxPerBag} 位 1 袋，尾數進位 1 袋（每袋 <span class="font-bold text-rose-600">${rules.inEYWeightPerBag} kg</span>）</div>
+          </div>
+        `;
+      } else {
+        rulesContainer.innerHTML = `
+          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2.5 text-xs">
+            <div class="font-extrabold text-amber-900">🍦 Ice Cream 規則參數設定（全部可修改）：</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="bg-white p-2 rounded-lg border border-amber-200 space-y-1">
+                <div class="font-bold text-slate-700">去程 BC</div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>1袋上限人數 (≤)：</span>
+                  <input type="number" min="1" id="edit_outBCThreshold" value="${rules.outBCThreshold}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold border border-slate-300 rounded" />
+                </div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>每袋乾冰 (kg)：</span>
+                  <input type="number" step="0.5" min="0" id="edit_outBCWeightPerBag" value="${rules.outBCWeightPerBag}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold text-rose-700 border border-slate-300 rounded" />
+                </div>
+              </div>
+
+              <div class="bg-white p-2 rounded-lg border border-amber-200 space-y-1">
+                <div class="font-bold text-slate-700">回程 BC</div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>1袋上限人數 (≤)：</span>
+                  <input type="number" min="1" id="edit_inBCThreshold" value="${rules.inBCThreshold}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold border border-slate-300 rounded" />
+                </div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>每袋乾冰 (kg)：</span>
+                  <input type="number" step="0.5" min="0" id="edit_inBCWeightPerBag" value="${rules.inBCWeightPerBag}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold text-rose-700 border border-slate-300 rounded" />
+                </div>
+              </div>
+
+              <div class="bg-white p-2 rounded-lg border border-amber-200 space-y-1">
+                <div class="font-bold text-slate-700">去程 EY</div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>每袋人數上限：</span>
+                  <input type="number" min="1" id="edit_outEYPaxPerBag" value="${rules.outEYPaxPerBag}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold border border-slate-300 rounded" />
+                </div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>每袋乾冰 (kg)：</span>
+                  <input type="number" step="0.5" min="0" id="edit_outEYWeightPerBag" value="${rules.outEYWeightPerBag}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold text-rose-700 border border-slate-300 rounded" />
+                </div>
+              </div>
+
+              <div class="bg-white p-2 rounded-lg border border-amber-200 space-y-1">
+                <div class="font-bold text-slate-700">回程 EY</div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>每袋人數上限：</span>
+                  <input type="number" min="1" id="edit_inEYPaxPerBag" value="${rules.inEYPaxPerBag}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold border border-slate-300 rounded" />
+                </div>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span>每袋乾冰 (kg)：</span>
+                  <input type="number" step="0.5" min="0" id="edit_inEYWeightPerBag" value="${rules.inEYWeightPerBag}"
+                    class="w-16 px-1.5 py-0.5 text-center font-bold text-rose-700 border border-slate-300 rounded" />
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function toggleCellEditState(rKey, ac, isChecked) {
+      const box = document.getElementById(`cellInputs_${rKey}_${ac}`);
+      const labelSpan = document.querySelector(`[data-edit-enabled="${rKey}:${ac}"]`)?.nextElementSibling;
+      if (box) {
+        if (isChecked) {
+          box.classList.remove("opacity-35", "pointer-events-none");
+        } else {
+          box.classList.add("opacity-35", "pointer-events-none");
+        }
+      }
+      if (labelSpan) {
+        labelSpan.textContent = isChecked ? "適用" : "停用(X)";
+      }
+    }
+
+    // 從目前編輯畫面讀取所有欄位並套用至 appConfig
+    function collectEditsFromForm() {
+      ROUTE_KEYS.forEach(rKey => {
+        const nameInput = document.querySelector(`[data-edit-rname="${rKey}"]`);
+        const iceInput = document.querySelector(`[data-edit-rice="${rKey}"]`);
+        if (nameInput && nameInput.value.trim()) {
+          appConfig.routes[rKey].name = nameInput.value.trim();
+        }
+        if (iceInput) {
+          appConfig.routes[rKey].hasIceCream = iceInput.checked;
+        }
+
+        AC_KEYS.forEach(ac => {
+          const enInp = document.querySelector(`[data-edit-enabled="${rKey}:${ac}"]`);
+          const wInp = document.querySelector(`[data-edit-w="${rKey}:${ac}"]`);
+          const dInp = document.querySelector(`[data-edit-d="${rKey}:${ac}"]`);
+          if (enInp && wInp && dInp) {
+            appConfig.routes[rKey].aircraft[ac] = {
+              enabled: enInp.checked,
+              w: Math.max(0, parseFloat(wInp.value) || 0),
+              d: Math.max(0, parseFloat(dInp.value) || 0)
+            };
+          }
+        });
+      });
+
+      const r = appConfig.iceCreamRules;
+      r.outBCThreshold    = Math.max(1, parseInt(document.getElementById("edit_outBCThreshold")?.value, 10) || 10);
+      r.outBCWeightPerBag = Math.max(0, parseFloat(document.getElementById("edit_outBCWeightPerBag")?.value) || 0);
+      r.inBCThreshold     = Math.max(1, parseInt(document.getElementById("edit_inBCThreshold")?.value, 10) || 10);
+      r.inBCWeightPerBag  = Math.max(0, parseFloat(document.getElementById("edit_inBCWeightPerBag")?.value) || 0);
+      r.outEYPaxPerBag    = Math.max(1, parseInt(document.getElementById("edit_outEYPaxPerBag")?.value, 10) || 48);
+      r.outEYWeightPerBag = Math.max(0, parseFloat(document.getElementById("edit_outEYWeightPerBag")?.value) || 0);
+      r.inEYPaxPerBag     = Math.max(1, parseInt(document.getElementById("edit_inEYPaxPerBag")?.value, 10) || 36);
+      r.inEYWeightPerBag  = Math.max(0, parseFloat(document.getElementById("edit_inEYWeightPerBag")?.value) || 0);
+    }
+
+    // 密碼驗證視窗控制
+    function openPinModal() {
+      if (isAdminUnlocked) return;
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinError").classList.add("hidden");
+      document.getElementById("pinModal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("pinInput").focus(), 100);
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.add("hidden");
+    }
+
+    function verifyPin() {
+      const entered = document.getElementById("pinInput").value.trim();
+      if (entered === ADMIN_PIN) {
+        isAdminUnlocked = true;
+        closePinModal();
+        document.getElementById("adminUnlockBtn").classList.add("hidden");
+        document.getElementById("adminToolbar").classList.remove("hidden");
+        renderReferenceTable();
+        showToast("🔓 已解鎖管理員完全編輯模式");
+      } else {
+        document.getElementById("pinError").classList.remove("hidden");
+        document.getElementById("pinInput").value = "";
+        document.getElementById("pinInput").focus();
+      }
+    }
+
+    function lockAdminMode() {
+      isAdminUnlocked = false;
+      document.getElementById("adminToolbar").classList.add("hidden");
+      document.getElementById("adminUnlockBtn").classList.remove("hidden");
+      renderReferenceTable();
+      showToast("🔒 已鎖定基準參考表");
+    }
+
+    function saveAdminEdits() {
+      collectEditsFromForm();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appConfig));
+      } catch (e) {
+        console.warn("無法寫入本機儲存:", e);
+      }
+
+      renderRouteButtons();
+      updateAircraftAvailability();
+      updateIceCreamVisibility();
+      calculate();
+      lockAdminMode();
+      showToast("💾 基準表已儲存並套用！");
+    }
+
+    // 恢復預設值確認視窗控制
+    function openResetConfirmModal() {
+      document.getElementById("resetConfirmModal").classList.remove("hidden");
+    }
+
+    function closeResetConfirmModal() {
+      document.getElementById("resetConfirmModal").classList.add("hidden");
+    }
+
+    function confirmResetToDefault() {
+      appConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+      closeResetConfirmModal();
+      renderRouteButtons();
+      updateAircraftAvailability();
+      updateIceCreamVisibility();
+      renderReferenceTable();
+      calculate();
+      showToast("↺ 已還原為出廠預設設定");
+    }
+
+    // 匯出包含最新設定的完整 HTML 程式碼，讓管理員可覆蓋 GitHub 檔案
+    function exportFullHtmlCode() {
+      if (isAdminUnlocked) {
+        collectEditsFromForm();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appConfig));
+        } catch (e) {}
+        renderRouteButtons();
+        updateAircraftAvailability();
+        updateIceCreamVisibility();
+        calculate();
+      }
+
+      // 取得當前完整 HTML，並將 DEFAULT_CONFIG 替換為最新修改後的設定
+      const rawHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const updatedConfigJson = JSON.stringify(appConfig, null, 6);
+      const replacedHtml = rawHtml.replace(
+        /const DEFAULT_CONFIG = \{[\s\S]*?\n    \};/,
+        `const DEFAULT_CONFIG = ${updatedConfigJson};`
+      );
+
+      document.getElementById("exportedCodeArea").value = replacedHtml;
+      document.getElementById("exportModal").classList.remove("hidden");
+    }
+
+    function closeExportModal() {
+      document.getElementById("exportModal").classList.add("hidden");
+    }
+
+    function copyExportedHtml() {
+      const area = document.getElementById("exportedCodeArea");
+      area.select();
+      try {
+        document.execCommand("copy");
+        showToast("✅ 已複製完整程式碼，可貼上 GitHub！");
+      } catch (err) {
+        showToast("複製失敗，請長按文字框全選複製");
+      }
+    }
+
+    function copySummary() {
+      const textarea = document.createElement("textarea");
+      textarea.value = latestPlainTextSummary;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("✅ 已複製結果，可直接貼到 LINE！");
+      } catch (err) {
+        showToast("複製失敗，請手動截圖分享");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0");
+      setTimeout(() => {
+        toast.classList.add("opacity-0");
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // 頁面載入初始化
+    window.addEventListener("DOMContentLoaded", () => {
+      renderRouteButtons();
+      updateAircraftAvailability();
+      updateIceCreamVisibility();
+      renderReferenceTable();
+      calculate();
+    });
+  </script>
+</body>
+</html>
