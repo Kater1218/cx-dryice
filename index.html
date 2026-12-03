@@ -39,72 +39,106 @@
 
   <!-- 頂部導覽列 -->
   <header class="bg-sky-900 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center space-x-2.5">
         <span class="text-2xl" role="img" aria-label="ice">🧊</span>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">航膳冰塊 / 乾冰計算器</h1>
-          <p class="text-[11px] text-sky-200 font-medium">查表與冰淇淋乾冰自動加總</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">航膳冰塊 / 乾冰計算器</h1>
+          </div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span id="syncStatusBadge" class="text-[11px] text-sky-200 font-medium flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span>連線雲端中...</span>
+            </span>
+          </div>
         </div>
       </div>
       <button id="toggleChartBtn" type="button" onclick="toggleReferenceChart()"
         class="bg-sky-700 hover:bg-sky-600 active:bg-sky-950 text-xs font-bold px-3 py-2 rounded-xl border border-sky-500/40 transition flex items-center gap-1.5 shadow-sm shrink-0">
-        <span>📋 基準參考表</span>
+        <span>📋 基準表 & 設定</span>
       </button>
     </div>
   </header>
 
   <main class="max-w-xl mx-auto px-4 pt-4 space-y-4 relative z-10">
 
-    <!-- 可展開/收合的基準參考表（管理員完全可編輯） -->
+    <!-- 頂部作者公告欄（Announcement Banner） -->
+    <section id="announcementSection" class="bg-amber-50/95 border border-amber-300 rounded-2xl p-3.5 shadow-sm transition-all">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-1.5">
+          <span class="text-base">📢</span>
+          <h2 class="text-xs sm:text-sm font-extrabold text-amber-950">作者公告（Kater）</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="announcementUpdatedAt" class="text-[10px] text-amber-700 font-medium"></span>
+          <button type="button" onclick="openQuickAdminAnnouncement()"
+            class="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-200/70 hover:bg-amber-200 px-2 py-0.5 rounded-md transition">
+            ✏️ 管理員編輯
+          </button>
+        </div>
+      </div>
+      <p id="announcementDisplay" class="text-xs sm:text-sm text-amber-900 font-medium whitespace-pre-line leading-relaxed">
+        歡迎使用航膳冰塊與乾冰計算器！若有班號調整或最新注意事項將公布於此。
+      </p>
+    </section>
+
+    <!-- 可展開/收合的基準參考表與系統設定（管理員完全可編輯並同步雲端） -->
     <section id="referenceChart" class="hidden bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden transition-all">
       <div class="bg-slate-800 text-white px-4 py-3 flex justify-between items-center gap-2">
-        <span class="text-xs font-extrabold tracking-wider">📌 基準參考表（管理員設定）</span>
+        <span class="text-xs font-extrabold tracking-wider">📌 基準參考表 & 雲端設定</span>
         <div class="flex items-center gap-2">
           <button id="adminUnlockBtn" type="button" onclick="openPinModal()"
             class="bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 text-xs font-extrabold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 shadow-xs">
-            <span>🔒 管理員編輯</span>
+            <span>🔒 管理員解鎖編輯</span>
           </button>
           <button type="button" onclick="toggleReferenceChart()" class="text-slate-300 hover:text-white text-base font-bold px-1.5">✕</button>
         </div>
       </div>
 
-      <!-- 管理員解鎖後的控制列 -->
-      <div id="adminToolbar" class="hidden bg-amber-50 border-b border-amber-200 p-3 space-y-2.5">
+      <!-- 管理員解鎖後的控制列與公告編輯區 -->
+      <div id="adminToolbar" class="hidden bg-amber-50 border-b border-amber-200 p-3.5 space-y-3">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold text-amber-900 flex items-center gap-1">
-            <span>🔓 管理員自主編輯模式</span>
+            <span>🔓 管理員編輯模式（儲存後全體同步）</span>
           </span>
           <button type="button" onclick="lockAdminMode()"
             class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-2.5 py-1 rounded-lg">
             🔒 鎖定離開
           </button>
         </div>
+
+        <!-- 公告欄文字編輯框 -->
+        <div class="bg-white p-2.5 rounded-xl border border-amber-300 space-y-1.5">
+          <label for="editAnnouncementInput" class="block text-xs font-extrabold text-slate-700">
+            📢 編輯頂部作者公告欄內容：
+          </label>
+          <textarea id="editAnnouncementInput" rows="3" placeholder="在此輸入要顯示給全體同事的公告內容..."
+            class="w-full p-2 text-xs text-slate-800 border border-slate-300 rounded-lg focus:outline-none focus:border-sky-600 leading-relaxed"></textarea>
+        </div>
+
         <p class="text-[11px] text-amber-800 leading-relaxed">
-          您現在可以直接修改下方<strong>航線名稱、是否計算冰淇淋、各機型啟用狀態、W/D 重量</strong>以及<strong>冰淇淋計算規則</strong>。
+          下方表格亦可直接修改<strong>航線名稱、是否啟用冰淇淋計算、各機型啟用狀態、W/D 重量</strong>與<strong>冰淇淋參數</strong>：
         </p>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-          <button type="button" onclick="saveAdminEdits()"
-            class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-extrabold py-2 px-2.5 rounded-xl shadow-xs">
-            💾 儲存設定(本機)
-          </button>
-          <button type="button" onclick="exportFullHtmlCode()"
-            class="bg-sky-700 hover:bg-sky-600 active:bg-sky-800 text-white text-xs font-extrabold py-2 px-2.5 rounded-xl shadow-xs">
-            📤 匯出完整程式碼
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+          <button id="saveSyncBtn" type="button" onclick="saveAndSyncToCloud()"
+            class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-sm flex items-center justify-center gap-1.5">
+            <span>💾 儲存並同步給所有人</span>
           </button>
           <button type="button" onclick="openResetConfirmModal()"
-            class="col-span-2 sm:col-span-1 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold py-2 px-2.5 rounded-xl">
-            ↺ 恢復出廠預設
+            class="bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1">
+            <span>↺ 恢復系統預設值</span>
           </button>
         </div>
       </div>
 
       <!-- 1. 航線與機型對照表 -->
       <div class="p-3 overflow-x-auto">
-        <table class="w-full text-center text-xs border-collapse min-w-[440px]">
+        <table class="w-full text-center text-xs border-collapse min-w-[450px]">
           <thead>
             <tr class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-300">
-              <th class="p-2 text-left border-r border-slate-200 w-32">班號 / 航線</th>
+              <th class="p-2 text-left border-r border-slate-200 w-36">班號 / 航線</th>
               <th class="p-2 border-r border-slate-200">321</th>
               <th class="p-2 border-r border-slate-200">333P/Q</th>
               <th class="p-2 border-r border-slate-200">333</th>
@@ -117,7 +151,7 @@
           </tbody>
         </table>
 
-        <!-- 2. Ice Cream 乾冰規則參數表（管理員同樣可完全修改） -->
+        <!-- 2. Ice Cream 乾冰規則參數表 -->
         <div class="mt-3 pt-3 border-t border-slate-200" id="iceCreamRulesContainer">
           <!-- 由 JS 動態渲染唯讀或編輯表單 -->
         </div>
@@ -133,7 +167,7 @@
         </h2>
       </div>
       <div class="grid grid-cols-2 gap-2.5" id="route-group">
-        <!-- 由 JS 根據設定檔動態產生按鈕 -->
+        <!-- 由 JS 根據雲端設定動態產生按鈕 -->
       </div>
     </section>
 
@@ -144,7 +178,7 @@
           <span class="bg-sky-800 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">2</span>
           選擇機型
         </h2>
-        <span id="acHint" class="text-xs text-amber-600 font-semibold hidden">部分機型已停用</span>
+        <span id="acHint" class="text-xs text-amber-600 font-semibold hidden">部分機型不適用</span>
       </div>
       <div class="grid grid-cols-3 gap-2.5" id="aircraft-group">
         <button type="button" data-ac="321"
@@ -277,7 +311,7 @@
         </button>
         <button id="copyBtn" type="button" onclick="copySummary()"
           class="col-span-2 py-3 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-extrabold text-sm shadow transition flex items-center justify-center gap-1.5">
-          <span>📋 一鍵複製結果</span>
+          <span>📋 複製結果（可貼到 LINE）</span>
         </button>
       </div>
     </section>
@@ -290,7 +324,7 @@
       <div class="text-center mb-4">
         <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-2">🔐</div>
         <h3 class="text-base font-extrabold text-slate-800">管理員身份驗證</h3>
-        <p class="text-xs text-slate-500 mt-1">請輸入 4 位數管理員密碼以修改基準表</p>
+        <p class="text-xs text-slate-500 mt-1">請輸入 4 位數管理員密碼以修改公告與基準表</p>
       </div>
       <input type="password" id="pinInput" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="••••"
         class="w-full py-3 px-4 text-center text-2xl tracking-[0.5em] font-black border-2 border-slate-300 rounded-xl focus:outline-none focus:border-sky-600 mb-2" />
@@ -308,13 +342,13 @@
     </div>
   </div>
 
-  <!-- 恢復出廠預設值確認彈窗（取代 confirm()） -->
+  <!-- 恢復系統預設值確認彈窗（取代 confirm()） -->
   <div id="resetConfirmModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200">
       <div class="text-center mb-4">
         <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-2">⚠️</div>
-        <h3 class="text-base font-extrabold text-slate-800">恢復出廠預設值？</h3>
-        <p class="text-xs text-slate-500 mt-1 leading-relaxed">這將會把所有航線名稱、機型 W/D 重量與冰淇淋參數還原為初始預設設定。</p>
+        <h3 class="text-base font-extrabold text-slate-800">恢復系統預設值？</h3>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">這將會把所有航線名稱、機型 W/D 重量與冰淇淋參數還原為出廠預設值（保留目前公告文字），並同步至雲端。</p>
       </div>
       <div class="grid grid-cols-2 gap-2 mt-3">
         <button type="button" onclick="closeResetConfirmModal()"
@@ -323,32 +357,7 @@
         </button>
         <button type="button" onclick="confirmResetToDefault()"
           class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm">
-          確認還原
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 匯出更新後 HTML 程式碼彈窗（方便貼上 GitHub 同步給所有同事） -->
-  <div id="exportModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-800">📤 已匯出最新設定程式碼</h3>
-        <button type="button" onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-1">✕</button>
-      </div>
-      <p class="text-xs text-slate-600 leading-relaxed">
-        下方程式碼已將您剛才修改的基準表寫入預設值中。請點擊<strong>「一鍵複製完整程式碼」</strong>，前往 GitHub 編輯您的 <code class="bg-slate-100 px-1 rounded font-bold">index.html</code> 並覆蓋存檔，全體同事重新整理網頁就會同步更新！
-      </p>
-      <textarea id="exportedCodeArea" readonly rows="6"
-        class="w-full p-2.5 text-[11px] font-mono bg-slate-900 text-emerald-300 rounded-xl border border-slate-700 focus:outline-none"></textarea>
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" onclick="closeExportModal()"
-          class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
-          關閉
-        </button>
-        <button type="button" onclick="copyExportedHtml()"
-          class="py-2.5 rounded-xl bg-sky-800 hover:bg-sky-700 text-white font-extrabold text-sm">
-          📋 一鍵複製完整程式碼
+          確認還原並同步
         </button>
       </div>
     </div>
@@ -359,14 +368,27 @@
     已複製計算結果！
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     const ADMIN_PIN = "0209";
-    const STORAGE_KEY = "kater_flight_ice_full_config_v2";
     const AC_KEYS = ["321", "333PQ", "333", "333C", "777"];
     const ROUTE_KEYS = ["R1", "R2", "R3", "R4"];
 
-    // 出廠預設完整設定檔（包含航線名稱、是否啟用冰淇淋、各機型啟用/W/D、以及冰淇淋參數）
+    const AC_LABELS = {
+      "321": "321",
+      "333PQ": "333P/Q",
+      "333": "333",
+      "333C": "333C",
+      "777": "777"
+    };
+
+    // 出廠預設完整設定檔
     const DEFAULT_CONFIG = {
+      announcement: "歡迎使用航膳冰塊與乾冰計算器！若有班號調整或最新注意事項將公布於此。",
+      announcementUpdatedAt: "",
       routes: {
         R1: {
           name: "403 / 407 / 454 / 463 / 465 / 531 / 565",
@@ -425,36 +447,141 @@
       }
     };
 
-    const AC_LABELS = {
-      "321": "321",
-      "333PQ": "333P/Q",
-      "333": "333",
-      "333C": "333C",
-      "777": "777"
-    };
-
-    let appConfig = loadConfig();
+    let appConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
     let currentRoute = "R1";
     let currentAc = "777";
     let isAdminUnlocked = false;
     let latestPlainTextSummary = "";
 
+    // Firebase 雲端連線變數
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let configDocRef = null;
+    let isCloudReady = false;
+
     const inputIds = ["outBC", "inBC", "outEY", "inEY"];
 
-    function loadConfig() {
+    // 初始化 Firebase 並建立即時監聽
+    async function initCloudSync() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && parsed.routes && parsed.iceCreamRules) {
-            return parsed;
-          }
+        const appId = typeof __app_id !== "undefined" ? __app_id : "kater-flight-ice-calc";
+        if (typeof __firebase_config === "undefined" || !__firebase_config) {
+          setSyncStatus("offline", "單機預設模式（尚未綁定雲端設定）");
+          return;
         }
-      } catch (e) {
-        console.warn("無法讀取本機儲存設定:", e);
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // 遵守 RULE 3：先完成驗證再進行任何 Firestore 操作
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          setSyncStatus("offline", "雲端驗證未完成，使用預設值");
+          return;
+        }
+
+        // 遵守 RULE 1：使用 /artifacts/{appId}/public/data/{collectionName}/{docId}
+        configDocRef = doc(db, "artifacts", appId, "public", "data", "flight_ice_settings", "shared_config");
+        isCloudReady = true;
+
+        // 即時監聽雲端設定文件：只要管理員儲存，全體線上或重整的使用者立刻同步
+        onSnapshot(
+          configDocRef,
+          (snapshot) => {
+            setSyncStatus("online", "🟢 雲端即時同步中");
+            if (snapshot.exists()) {
+              const cloudData = snapshot.data();
+              if (cloudData && cloudData.routes && cloudData.iceCreamRules) {
+                appConfig = {
+                  announcement: typeof cloudData.announcement === "string" ? cloudData.announcement : DEFAULT_CONFIG.announcement,
+                  announcementUpdatedAt: cloudData.announcementUpdatedAt || "",
+                  routes: cloudData.routes,
+                  iceCreamRules: cloudData.iceCreamRules
+                };
+
+                // 更新畫面（若管理員目前沒在編輯中，一併刷新表格與公告輸入框）
+                renderAnnouncement();
+                renderRouteButtons();
+                updateAircraftAvailability();
+                updateIceCreamVisibility();
+                if (!isAdminUnlocked) {
+                  renderReferenceTable();
+                }
+                calculate();
+              }
+            } else {
+              // 若雲端尚無初始文件，自動寫入預設基準表供全體共享
+              setDoc(configDocRef, appConfig).catch(err => console.warn("初始化雲端設定失敗:", err));
+            }
+          },
+          (error) => {
+            console.error("Firestore 監聽錯誤:", error);
+            setSyncStatus("offline", "⚠️ 雲端連線異常（顯示預設表）");
+          }
+        );
+      } catch (err) {
+        console.error("初始化雲端同步發生錯誤:", err);
+        setSyncStatus("offline", "⚠️ 離線模式（顯示預設表）");
       }
-      return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
     }
+
+    function setSyncStatus(state, text) {
+      const badge = document.getElementById("syncStatusBadge");
+      if (!badge) return;
+      if (state === "online") {
+        badge.innerHTML = `<span class="text-emerald-300 font-bold">${escapeHtml(text)}</span>`;
+      } else {
+        badge.innerHTML = `<span class="text-amber-200 font-medium">${escapeHtml(text)}</span>`;
+      }
+    }
+
+    // 渲染頂部作者公告欄
+    function renderAnnouncement() {
+      const displayEl = document.getElementById("announcementDisplay");
+      const timeEl = document.getElementById("announcementUpdatedAt");
+      const text = (appConfig.announcement || "").trim();
+
+      if (text) {
+        displayEl.textContent = text;
+        displayEl.classList.remove("text-amber-600/80", "italic");
+      } else {
+        displayEl.textContent = "目前尚無最新公告。";
+        displayEl.classList.add("text-amber-600/80", "italic");
+      }
+
+      if (appConfig.announcementUpdatedAt) {
+        timeEl.textContent = `更新：${appConfig.announcementUpdatedAt}`;
+      } else {
+        timeEl.textContent = "";
+      }
+    }
+
+    // 點擊公告欄右上角「管理員編輯」快捷按鈕
+    window.openQuickAdminAnnouncement = function () {
+      const chart = document.getElementById("referenceChart");
+      if (chart.classList.contains("hidden")) {
+        renderReferenceTable();
+        chart.classList.remove("hidden");
+      }
+      if (!isAdminUnlocked) {
+        openPinModal();
+      } else {
+        const input = document.getElementById("editAnnouncementInput");
+        if (input) {
+          input.focus();
+          input.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+    };
 
     // 渲染步驟 1 的航線選擇按鈕
     function renderRouteButtons() {
@@ -478,13 +605,13 @@
       }).join("");
     }
 
-    function selectRoute(rKey) {
+    window.selectRoute = function (rKey) {
       currentRoute = rKey;
       renderRouteButtons();
       updateAircraftAvailability();
       updateIceCreamVisibility();
       calculate();
-    }
+    };
 
     // 綁定機型點擊
     document.querySelectorAll(".ac-btn").forEach(btn => {
@@ -538,7 +665,6 @@
         hintEl.classList.add("hidden");
       }
 
-      // 若目前選中的機型被停用，自動切換到第一個可用機型
       if (!acMap[currentAc] || !acMap[currentAc].enabled) {
         const firstAvailable = AC_KEYS.find(k => acMap[k] && acMap[k].enabled);
         if (firstAvailable) {
@@ -548,7 +674,6 @@
       updateAircraftStyles();
     }
 
-    // 根據當前航線是否啟用冰淇淋計算，切換顯示區塊與輸入提示文字
     function updateIceCreamVisibility() {
       const hasIceCream = appConfig.routes[currentRoute].hasIceCream;
       const iceCreamSec = document.getElementById("iceCreamSection");
@@ -557,7 +682,6 @@
       const copyBtn = document.getElementById("copyBtn");
       const rules = appConfig.iceCreamRules;
 
-      // 同步更新輸入框下方的規則提示文字
       document.getElementById("hintOutBC").textContent =
         `≤${rules.outBCThreshold}位1袋 / >${rules.outBCThreshold}位2袋 (×${rules.outBCWeightPerBag}kg)`;
       document.getElementById("hintInBC").textContent =
@@ -572,23 +696,21 @@
         noticeSec.classList.add("hidden");
         clearBtn.classList.remove("hidden");
         copyBtn.classList.remove("col-span-2");
-        copyBtn.innerHTML = "<span>📋 一鍵複製結果</span>";
       } else {
         iceCreamSec.classList.add("hidden");
         noticeSec.classList.remove("hidden");
         clearBtn.classList.add("hidden");
         copyBtn.classList.add("col-span-2");
-        copyBtn.innerHTML = "<span>📋 一鍵複製結果</span>";
       }
     }
 
-    function adjustVal(id, delta) {
+    window.adjustVal = function (id, delta) {
       const el = document.getElementById(id);
       const current = parseInt(el.value, 10) || 0;
       const next = Math.max(0, current + delta);
       el.value = next === 0 ? "" : next;
       calculate();
-    }
+    };
 
     function calculate() {
       const routeObj = appConfig.routes[currentRoute];
@@ -607,7 +729,6 @@
         `目前選擇：${routeObj.name} ｜ 機型 ${AC_LABELS[currentAc]}`;
 
       if (!hasIceCream) {
-        // 純查表模式
         document.getElementById("totalW").textContent = baseW;
         document.getElementById("totalD").textContent = baseD;
 
@@ -635,7 +756,6 @@
         return;
       }
 
-      // 冰淇淋乾冰計算模式
       const rules = appConfig.iceCreamRules;
       const outBC = Math.max(0, parseInt(document.getElementById("outBC").value, 10) || 0);
       const inBC  = Math.max(0, parseInt(document.getElementById("inBC").value, 10) || 0);
@@ -709,15 +829,15 @@
       return Math.round(num * 100) / 100;
     }
 
-    function resetInputs() {
+    window.resetInputs = function () {
       inputIds.forEach(id => {
         document.getElementById(id).value = "";
       });
       calculate();
       showToast("已清除乘客數！");
-    }
+    };
 
-    function toggleReferenceChart() {
+    window.toggleReferenceChart = function () {
       const chart = document.getElementById("referenceChart");
       const isHidden = chart.classList.contains("hidden");
       if (isHidden) {
@@ -726,13 +846,20 @@
       } else {
         chart.classList.add("hidden");
       }
-    }
+    };
 
     // 渲染基準參考表（唯讀模式 vs 管理員完全自主編輯模式）
     function renderReferenceTable() {
       const tbody = document.getElementById("refTableBody");
       const rulesContainer = document.getElementById("iceCreamRulesContainer");
       const rules = appConfig.iceCreamRules;
+
+      if (isAdminUnlocked) {
+        const annInput = document.getElementById("editAnnouncementInput");
+        if (annInput) {
+          annInput.value = appConfig.announcement || "";
+        }
+      }
 
       tbody.innerHTML = ROUTE_KEYS.map(rKey => {
         const routeObj = appConfig.routes[rKey];
@@ -752,7 +879,6 @@
               </td>
             `;
           } else {
-            // 管理員編輯模式：可切換「適用 / 停用(X)」並修改 W 與 D
             const enabled = cell && cell.enabled;
             return `
               <td class="p-1.5 ${borderClass} ${enabled ? 'bg-amber-50/40' : 'bg-slate-100'} align-top">
@@ -808,7 +934,6 @@
         }
       }).join("");
 
-      // 渲染 Ice Cream 規則區塊（唯讀 vs 管理員可編輯參數）
       if (!isAdminUnlocked) {
         rulesContainer.innerHTML = `
           <div class="text-[11px] text-slate-600 space-y-1">
@@ -885,7 +1010,7 @@
       }
     }
 
-    function toggleCellEditState(rKey, ac, isChecked) {
+    window.toggleCellEditState = function (rKey, ac, isChecked) {
       const box = document.getElementById(`cellInputs_${rKey}_${ac}`);
       const labelSpan = document.querySelector(`[data-edit-enabled="${rKey}:${ac}"]`)?.nextElementSibling;
       if (box) {
@@ -898,10 +1023,28 @@
       if (labelSpan) {
         labelSpan.textContent = isChecked ? "適用" : "停用(X)";
       }
+    };
+
+    function formatNowString() {
+      const now = new Date();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const hh = String(now.getHours()).padStart(2, "0");
+      const min = String(now.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${min}`;
     }
 
     // 從目前編輯畫面讀取所有欄位並套用至 appConfig
     function collectEditsFromForm() {
+      const annInput = document.getElementById("editAnnouncementInput");
+      if (annInput) {
+        const newAnn = annInput.value.trim();
+        if (newAnn !== appConfig.announcement) {
+          appConfig.announcement = newAnn;
+          appConfig.announcementUpdatedAt = formatNowString();
+        }
+      }
+
       ROUTE_KEYS.forEach(rKey => {
         const nameInput = document.querySelector(`[data-edit-rname="${rKey}"]`);
         const iceInput = document.querySelector(`[data-edit-rice="${rKey}"]`);
@@ -938,19 +1081,19 @@
     }
 
     // 密碼驗證視窗控制
-    function openPinModal() {
+    window.openPinModal = function () {
       if (isAdminUnlocked) return;
       document.getElementById("pinInput").value = "";
       document.getElementById("pinError").classList.add("hidden");
       document.getElementById("pinModal").classList.remove("hidden");
       setTimeout(() => document.getElementById("pinInput").focus(), 100);
-    }
+    };
 
-    function closePinModal() {
+    window.closePinModal = function () {
       document.getElementById("pinModal").classList.add("hidden");
-    }
+    };
 
-    function verifyPin() {
+    window.verifyPin = function () {
       const entered = document.getElementById("pinInput").value.trim();
       if (entered === ADMIN_PIN) {
         isAdminUnlocked = true;
@@ -958,102 +1101,93 @@
         document.getElementById("adminUnlockBtn").classList.add("hidden");
         document.getElementById("adminToolbar").classList.remove("hidden");
         renderReferenceTable();
-        showToast("🔓 已解鎖管理員完全編輯模式");
+        showToast("🔓 已解鎖管理員編輯模式");
       } else {
         document.getElementById("pinError").classList.remove("hidden");
         document.getElementById("pinInput").value = "";
         document.getElementById("pinInput").focus();
       }
-    }
+    };
 
-    function lockAdminMode() {
+    window.lockAdminMode = function () {
       isAdminUnlocked = false;
       document.getElementById("adminToolbar").classList.add("hidden");
       document.getElementById("adminUnlockBtn").classList.remove("hidden");
       renderReferenceTable();
       showToast("🔒 已鎖定基準參考表");
-    }
+    };
 
-    function saveAdminEdits() {
+    // 儲存並同步至雲端給所有同事
+    window.saveAndSyncToCloud = async function () {
       collectEditsFromForm();
+
+      const btn = document.getElementById("saveSyncBtn");
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = "<span>⏳ 雲端同步寫入中...</span>";
+
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appConfig));
-      } catch (e) {
-        console.warn("無法寫入本機儲存:", e);
+        if (isCloudReady && currentUser && configDocRef) {
+          await setDoc(configDocRef, appConfig);
+          showToast("✅ 已儲存並同步給所有使用者！");
+        } else {
+          showToast("⚠️ 尚未連接雲端，已暫存於目前畫面");
+        }
+      } catch (err) {
+        console.error("寫入雲端失敗:", err);
+        showToast("❌ 雲端同步失敗，請檢查網路連線");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
       }
 
+      renderAnnouncement();
       renderRouteButtons();
       updateAircraftAvailability();
       updateIceCreamVisibility();
       calculate();
       lockAdminMode();
-      showToast("💾 基準表已儲存並套用！");
-    }
+    };
 
-    // 恢復預設值確認視窗控制
-    function openResetConfirmModal() {
+    // 恢復系統預設值確認視窗控制
+    window.openResetConfirmModal = function () {
       document.getElementById("resetConfirmModal").classList.remove("hidden");
-    }
+    };
 
-    function closeResetConfirmModal() {
+    window.closeResetConfirmModal = function () {
       document.getElementById("resetConfirmModal").classList.add("hidden");
-    }
+    };
 
-    function confirmResetToDefault() {
+    window.confirmResetToDefault = async function () {
+      const currentAnn = appConfig.announcement;
+      const currentAnnTime = appConfig.announcementUpdatedAt;
       appConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch (e) {}
+      appConfig.announcement = currentAnn;
+      appConfig.announcementUpdatedAt = currentAnnTime;
+
       closeResetConfirmModal();
+
+      try {
+        if (isCloudReady && currentUser && configDocRef) {
+          await setDoc(configDocRef, appConfig);
+          showToast("↺ 已還原基準表並同步至雲端！");
+        } else {
+          showToast("↺ 已還原為系統預設值");
+        }
+      } catch (err) {
+        console.error("還原雲端設定失敗:", err);
+        showToast("❌ 雲端同步失敗，請稍後再試");
+      }
+
+      renderAnnouncement();
       renderRouteButtons();
       updateAircraftAvailability();
       updateIceCreamVisibility();
       renderReferenceTable();
       calculate();
-      showToast("↺ 已還原為出廠預設設定");
-    }
+    };
 
-    // 匯出包含最新設定的完整 HTML 程式碼，讓管理員可覆蓋 GitHub 檔案
-    function exportFullHtmlCode() {
-      if (isAdminUnlocked) {
-        collectEditsFromForm();
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(appConfig));
-        } catch (e) {}
-        renderRouteButtons();
-        updateAircraftAvailability();
-        updateIceCreamVisibility();
-        calculate();
-      }
-
-      // 取得當前完整 HTML，並將 DEFAULT_CONFIG 替換為最新修改後的設定
-      const rawHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-      const updatedConfigJson = JSON.stringify(appConfig, null, 6);
-      const replacedHtml = rawHtml.replace(
-        /const DEFAULT_CONFIG = \{[\s\S]*?\n    \};/,
-        `const DEFAULT_CONFIG = ${updatedConfigJson};`
-      );
-
-      document.getElementById("exportedCodeArea").value = replacedHtml;
-      document.getElementById("exportModal").classList.remove("hidden");
-    }
-
-    function closeExportModal() {
-      document.getElementById("exportModal").classList.add("hidden");
-    }
-
-    function copyExportedHtml() {
-      const area = document.getElementById("exportedCodeArea");
-      area.select();
-      try {
-        document.execCommand("copy");
-        showToast("✅ 已複製完整程式碼，可貼上 GitHub！");
-      } catch (err) {
-        showToast("複製失敗，請長按文字框全選複製");
-      }
-    }
-
-    function copySummary() {
+    window.copySummary = function () {
       const textarea = document.createElement("textarea");
       textarea.value = latestPlainTextSummary;
       textarea.style.position = "fixed";
@@ -1067,7 +1201,7 @@
         showToast("複製失敗，請手動截圖分享");
       }
       document.body.removeChild(textarea);
-    }
+    };
 
     function showToast(msg) {
       const toast = document.getElementById("toast");
@@ -1075,7 +1209,7 @@
       toast.classList.remove("opacity-0");
       setTimeout(() => {
         toast.classList.add("opacity-0");
-      }, 2400);
+      }, 2500);
     }
 
     function escapeHtml(str) {
@@ -1088,12 +1222,14 @@
 
     // 頁面載入初始化
     window.addEventListener("DOMContentLoaded", () => {
+      renderAnnouncement();
       renderRouteButtons();
       updateAircraftAvailability();
       updateIceCreamVisibility();
       renderReferenceTable();
       calculate();
+      initCloudSync();
     });
   </script>
 </body>
-</html>
+</html>。
